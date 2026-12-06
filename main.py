@@ -29,7 +29,8 @@ because its short form fixes that flaw structurally.
 
 The program is fully deterministic: no randomness, no clock, no input,
 no network — two runs produce byte-identical entry.txt, as the
-run_deterministic check requires.
+run_deterministic check requires. After writing, the file is verified
+a second time by an independent check that re-reads it from disk.
 """
 
 import os
@@ -46,6 +47,23 @@ if ENTRY.strip() != ENTRY:
     raise SystemExit("FAIL: entry has leading or trailing whitespace")
 if "\n" in ENTRY:
     raise SystemExit("FAIL: entry must be exactly one line")
+
+
+def verify_entry_file(path, expected):
+    """Re-read the written file and confirm it holds exactly the entry.
+
+    An independent second check: the file must be the entry plus one
+    trailing newline, with no embedded newline and real content.
+    """
+    content = Path(path).read_text(encoding="utf-8")
+    if content != expected + "\n":
+        raise SystemExit("FAIL: entry.txt content does not match the entry exactly")
+    if content.count("\n") != 1 or not content.endswith("\n"):
+        raise SystemExit("FAIL: entry.txt must have exactly one trailing newline")
+    if "\n" in content[:-1]:
+        raise SystemExit("FAIL: entry must be exactly one line, no embedded newline")
+    if not content.strip():
+        raise SystemExit("FAIL: entry.txt must not be only whitespace")
 
 
 def main() -> None:
@@ -72,6 +90,9 @@ def main() -> None:
         raise SystemExit("FAIL: entry.txt must not be only whitespace")
     if written.count("\n") != 1:
         raise SystemExit("FAIL: entry.txt must be exactly one line")
+    # Independent second verification: re-read the file from disk and
+    # confirm it holds exactly the entry plus one trailing newline.
+    verify_entry_file(output_path, ENTRY)
 
 
 if __name__ == "__main__":
